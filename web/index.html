@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flowboard — Task Manager</title>
+  <style>
+    :root { --ink:#172033; --muted:#64748b; --brand:#4f46e5; --paper:#fff; --line:#e2e8f0; --bg:#f8fafc; }
+    * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 Inter, ui-sans-serif, system-ui, sans-serif }
+    button,input,select,textarea { font:inherit } button { cursor:pointer; border:0; border-radius:8px; padding:10px 14px; font-weight:650 }
+    .shell { max-width:1080px; margin:auto; padding:28px 20px 60px }.top { display:flex; align-items:center; justify-content:space-between; margin-bottom:28px }
+    .logo { font-size:22px; font-weight:800; letter-spacing:-.7px }.logo span { color:var(--brand) }.subtitle { color:var(--muted); margin:4px 0 0 }
+    .primary { background:var(--brand); color:#fff }.primary:hover { background:#4338ca }.ghost { background:#eef2ff; color:#3730a3 }.danger { background:#fff1f2; color:#be123c; padding:7px 10px }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:0 4px 18px #0f172a08 }.auth { max-width:430px; margin:8vh auto; padding:28px }
+    h1,h2,h3,p { margin-top:0 } h1 { letter-spacing:-1px; margin-bottom:7px } .form { display:grid; gap:13px; margin-top:22px }.field { display:grid; gap:6px; color:#334155; font-weight:600 }
+    input,select,textarea { padding:10px 11px; border:1px solid #cbd5e1; border-radius:8px; color:var(--ink); background:white } input:focus,select:focus,textarea:focus { outline:2px solid #c7d2fe; border-color:var(--brand) }
+    .switch { text-align:center; color:var(--muted); margin:20px 0 0 }.link { color:var(--brand); font-weight:700; cursor:pointer }.hidden { display:none!important }.message { min-height:20px; color:#b91c1c; margin:12px 0 0; font-weight:600 }
+    .dashboard { display:grid; grid-template-columns:310px 1fr; gap:22px }.create { padding:20px; height:max-content }.create h2 { margin-bottom:3px }.hint { color:var(--muted); font-size:13px; margin-bottom:17px }
+    .tasks-head { display:flex; justify-content:space-between; align-items:end; margin-bottom:12px }.tasks-head h2 { margin:0 }.count { color:var(--muted); font-size:14px }.task-list { display:grid; gap:10px }
+    .task { padding:17px; display:grid; grid-template-columns:1fr auto; gap:12px }.task h3 { margin:0 0 5px; font-size:16px }.task p { margin:0; color:var(--muted); white-space:pre-wrap }.meta { display:flex; gap:7px; margin-top:13px; flex-wrap:wrap }.pill { font-size:12px; border-radius:99px; padding:3px 8px; font-weight:700; background:#e0e7ff; color:#3730a3 }.pill.done { background:#dcfce7; color:#166534 }.pill.progress { background:#fef3c7; color:#92400e }.pill.high { background:#ffe4e6; color:#be123c }.actions { display:flex; align-items:start; gap:7px }.empty { padding:40px 20px; text-align:center; color:var(--muted) }
+    @media (max-width:720px) { .dashboard { grid-template-columns:1fr }.top { align-items:start }.task { grid-template-columns:1fr }.actions { justify-content:flex-end } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div><div class="logo">Flow<span>board</span></div><p class="subtitle">A simple workspace for your important work.</p></div><button id="logout" class="ghost hidden">Log out</button></header>
+
+    <section id="auth" class="auth card">
+      <div id="register-panel"><h1>Get organized.</h1><p class="subtitle">Create your free Flowboard account.</p><form id="register-form" class="form"><label class="field">Name<input name="name" required placeholder="Your name"></label><label class="field">Email<input name="email" type="email" required placeholder="you@example.com"></label><label class="field">Password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></label><button class="primary">Create account</button></form><p class="switch">Already have an account? <span class="link" data-show="login">Log in</span></p></div>
+      <div id="login-panel" class="hidden"><h1>Welcome back.</h1><p class="subtitle">Log in to view your tasks.</p><form id="login-form" class="form"><label class="field">Email<input name="email" type="email" required placeholder="you@example.com"></label><label class="field">Password<input name="password" type="password" required placeholder="Your password"></label><button class="primary">Log in</button></form><p class="switch">New here? <span class="link" data-show="register">Create an account</span></p></div>
+      <p id="auth-message" class="message"></p>
+    </section>
+
+    <section id="dashboard" class="dashboard hidden">
+      <aside class="create card"><h2>New task</h2><p class="hint">Keep your next step clear and small.</p><form id="task-form" class="form"><label class="field">Title<input name="title" required maxlength="120" placeholder="e.g. Finish API project"></label><label class="field">Details<textarea name="details" rows="3" placeholder="Optional notes"></textarea></label><label class="field">Priority<select name="priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label><button class="primary">Add task</button></form><p id="task-message" class="message"></p></aside>
+      <div><div class="tasks-head"><div><h2>Your tasks</h2><span id="welcome" class="count"></span></div><span id="count" class="count"></span></div><div id="task-list" class="task-list"></div></div>
+    </section>
+  </main>
+  <script>
+    const auth = document.querySelector('#auth'), dashboard = document.querySelector('#dashboard');
+    const tokenKey = 'flowboard-token', userKey = 'flowboard-user'; let token = localStorage.getItem(tokenKey);
+    const message = (id, text='') => document.querySelector(id).textContent = text;
+    function show(panel) { document.querySelector('#register-panel').classList.toggle('hidden', panel !== 'register'); document.querySelector('#login-panel').classList.toggle('hidden', panel !== 'login'); message('#auth-message'); }
+    document.querySelectorAll('[data-show]').forEach(el => el.onclick = () => show(el.dataset.show));
+    async function request(path, options={}) { const res = await fetch(path, { ...options, headers:{ 'Content-Type':'application/json', ...(token ? {Authorization:`Bearer ${token}`} : {}), ...(options.headers||{}) } }); const data = res.status === 204 ? null : await res.json(); if (!res.ok) throw new Error(data.error || 'Something went wrong'); return data; }
+    async function authenticate(event, path) { event.preventDefault(); const form = new FormData(event.target); try { const data = await request(path, {method:'POST', body:JSON.stringify(Object.fromEntries(form))}); token=data.token; localStorage.setItem(tokenKey, token); localStorage.setItem(userKey, JSON.stringify(data.user)); openDashboard(); } catch (err) { message('#auth-message', err.message); } }
+    document.querySelector('#register-form').onsubmit = e => authenticate(e, '/api/v1/auth/register'); document.querySelector('#login-form').onsubmit = e => authenticate(e, '/api/v1/auth/login');
+    function pill(value) { const klass = value === 'done' ? 'done' : value === 'in_progress' ? 'progress' : value === 'high' ? 'high' : ''; return `<span class="pill ${klass}">${value.replace('_',' ')}</span>`; }
+    async function loadTasks() { try { const data=await request('/api/v1/tasks'); const list=document.querySelector('#task-list'); document.querySelector('#count').textContent=`${data.count} task${data.count===1?'':'s'}`; list.innerHTML=data.tasks.length ? data.tasks.map(t=>`<article class="task card"><div><h3>${escapeHTML(t.title)}</h3>${t.details?`<p>${escapeHTML(t.details)}</p>`:''}<div class="meta">${pill(t.status)} ${pill(t.priority)}</div></div><div class="actions"><select aria-label="Task status" onchange="updateStatus('${t.id}',this.value)"><option value="todo" ${t.status==='todo'?'selected':''}>To do</option><option value="in_progress" ${t.status==='in_progress'?'selected':''}>In progress</option><option value="done" ${t.status==='done'?'selected':''}>Done</option></select><button class="danger" onclick="removeTask('${t.id}')">Delete</button></div></article>`).join('') : '<div class="card empty">No tasks yet. Add your first task from the form.</div>'; } catch(err) { message('#task-message', err.message); } }
+    function escapeHTML(value) { const div=document.createElement('div'); div.textContent=value; return div.innerHTML; }
+    async function updateStatus(id,status) { try { await request(`/api/v1/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status})}); loadTasks(); } catch(err) { message('#task-message',err.message); } }
+    async function removeTask(id) { if (!confirm('Delete this task?')) return; try { await request(`/api/v1/tasks/${id}`,{method:'DELETE'}); loadTasks(); } catch(err) { message('#task-message',err.message); } }
+    document.querySelector('#task-form').onsubmit = async e => { e.preventDefault(); const form=e.target; try { await request('/api/v1/tasks',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(form)))}); form.reset(); message('#task-message'); loadTasks(); } catch(err) { message('#task-message',err.message); } };
+    function openDashboard() { const user=JSON.parse(localStorage.getItem(userKey)||'{}'); auth.classList.add('hidden'); dashboard.classList.remove('hidden'); document.querySelector('#logout').classList.remove('hidden'); document.querySelector('#welcome').textContent=user.name ? `Welcome, ${user.name}` : ''; loadTasks(); }
+    document.querySelector('#logout').onclick=()=>{ localStorage.removeItem(tokenKey); localStorage.removeItem(userKey); token=null; dashboard.classList.add('hidden'); auth.classList.remove('hidden'); document.querySelector('#logout').classList.add('hidden'); show('login'); };
+    if (token) openDashboard();
+  </script>
+</body>
+</html>
